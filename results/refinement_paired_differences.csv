@@ -1,0 +1,6 @@
+subset,comparison,balanced_accuracy_difference,ci_low,ci_high
+all_images,clinical_original minus clinical_no_indicators,0.0033517611990708795,-0.01741824857809482,0.02079251963266687
+all_images,fusion_original minus fusion_no_indicators,0.006090508657691895,-0.01707713336183315,0.030530024120313786
+all_images,fusion_masked minus fusion_original,0.006316892115844408,-0.009826007614839543,0.02450690084569852
+biopsied,fusion minus image_only,0.11445631939365736,0.08153140334675102,0.1500248742505694
+biopsied,fusion minus clinical_only,0.01977806957279732,-0.03240449515725256,0.0673838814183644
