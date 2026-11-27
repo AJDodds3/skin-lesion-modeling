@@ -17,22 +17,24 @@ LEARNING_RATE = 0.001
 
 def metadata_input(data, fields):
     values = data[fields].copy()
-    # Keep categorical fields in a consistent format, including boolean fields.
     for field in fields:
         if field not in NUMERIC_FIELDS:
             values[field] = values[field].map(str, na_action="ignore")
     return values
 
 
-def metadata_preprocessor(values):
+def metadata_preprocessor(values, include_missingness=True):
     numeric = [field for field in values if field in NUMERIC_FIELDS]
     categorical = [field for field in values if field not in NUMERIC_FIELDS]
     numeric_steps = Pipeline([
-        ("impute", SimpleImputer(strategy="median")),
+        ("impute", SimpleImputer(strategy="median", keep_empty_features=True)),
         ("scale", StandardScaler()),
     ])
+    categorical_strategy = "constant" if include_missingness else "most_frequent"
     categorical_steps = Pipeline([
-        ("missing", SimpleImputer(strategy="constant", fill_value="missing")),
+        ("missing", SimpleImputer(strategy=categorical_strategy,
+                                  fill_value="missing" if include_missingness else None,
+                                  keep_empty_features=True)),
         ("encode", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
     ])
     return ColumnTransformer([
@@ -41,10 +43,12 @@ def metadata_preprocessor(values):
     ])
 
 
-def encode_metadata(preprocessor, values):
+def encode_metadata(preprocessor, values, include_missingness=True):
     encoded = preprocessor.transform(values)
-    # Include an indicator even for fields that were complete during training.
-    return np.column_stack([encoded, values.isna().to_numpy()]).astype(np.float32)
+    if include_missingness:
+        # A separate missingness flag for each original field.
+        encoded = np.column_stack([encoded, values.isna().to_numpy()])
+    return encoded.astype(np.float32)
 
 
 def hide_fields(values, fraction, seed):
@@ -70,13 +74,13 @@ class Classifier(nn.Module):
         return self.output(features)
 
 
-def train_model(images, values, labels, classes, seed, mask_rate=0):
+def train_model(images, values, labels, classes, seed, mask_rate=0, include_missingness=True):
     torch.manual_seed(seed)
     preprocessor = None
     metadata_size = 0
     if len(values.columns):
-        preprocessor = metadata_preprocessor(values).fit(values)
-        metadata_size = encode_metadata(preprocessor, values).shape[1]
+        preprocessor = metadata_preprocessor(values, include_missingness).fit(values)
+        metadata_size = encode_metadata(preprocessor, values, include_missingness).shape[1]
 
     model = Classifier(images.shape[1], metadata_size, classes)
     optimizer = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE)
@@ -92,7 +96,7 @@ def train_model(images, values, labels, classes, seed, mask_rate=0):
         train_values = hide_fields(values, mask_rate, seed + epoch) if mask_rate else values
         metadata = np.empty((len(values), 0), dtype=np.float32)
         if preprocessor is not None:
-            metadata = encode_metadata(preprocessor, train_values)
+            metadata = encode_metadata(preprocessor, train_values, include_missingness)
 
         dataset = TensorDataset(images_tensor, torch.from_numpy(metadata), labels_tensor)
         batches = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True, generator=generator)
@@ -109,10 +113,10 @@ def train_model(images, values, labels, classes, seed, mask_rate=0):
     return model.eval(), preprocessor, losses
 
 
-def predict(model, preprocessor, images, values):
+def predict(model, preprocessor, images, values, include_missingness=True):
     metadata = np.empty((len(images), 0), dtype=np.float32)
     if preprocessor is not None:
-        metadata = encode_metadata(preprocessor, values)
+        metadata = encode_metadata(preprocessor, values, include_missingness)
     with torch.inference_mode():
         scores = model(torch.tensor(images, dtype=torch.float32), torch.from_numpy(metadata))
         return scores.softmax(dim=1).numpy()
