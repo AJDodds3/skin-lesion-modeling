@@ -26,6 +26,27 @@ Run the cells in order. The first notebook only needs the CSV. The second notebo
 
 The first full run extracts 512 frozen ResNet-18 features per image and may take several minutes. The script reuses those features on later runs. Delete `data/processed/resnet18_features.npz` before rerunning if you replace the photos. The raw dataset and generated per-image predictions stay under ignored paths.
 
+## Deliverable 3 refinements
+
+The follow-up experiments test three questions from the feedback:
+
+1. **Biopsied cases only:** retrain image-only, metadata-only, and fusion models on biopsied cases using five patient-grouped folds.
+2. **No explicit missingness indicators:** compare full metadata and fusion models with and without missingness flags or a dedicated missing category. Missing values are imputed using the training fold; imputation may still leave indirect clues.
+3. **Deliberate field masking:** hide each clinical field, both diameter fields, and the 11-field group that is commonly absent together. Compare metadata-only, standard fusion, and masked-training fusion models on held-out patients.
+
+From the repository root, with the original data and image feature cache in place, run:
+
+```bash
+python -u -m src.refine
+python -m notebook notebooks/03_refinement.ipynb
+```
+
+The notebook includes a training cell. If you already ran the script, you can skip that cell and inspect the CSVs and plots instead. The extra experiments reuse the same pretrained ResNet-18 features. They do **not** retrain the image network. `src/train.py` and the Deliverable 2 outputs remain unchanged.
+
+The new outputs are `results/refinement_metrics.csv`, `results/refinement_paired_differences.csv`, `results/refinement_field_masking.csv`, `results/refinement_biopsy_counts.csv`, `results/refinement_training_loss.csv`, and four `refinement_*.png` figures. Per-image predictions are stored under the ignored `data/processed/` folder. Read `refinement_metrics.csv` to see the actual updated results after running; no improvement is assumed in advance.
+
+The 11-field masking test is based on the co-missing pattern observed in PAD-UFES-20. These field-masking comparisons are sensitivity tests, not causal feature-importance estimates. The biopsied-only subset changes the class distribution and has very few SEK images. Confidence intervals are based on 2,000 bootstrap resamples of patients with the trained models held fixed.
+
 ## Launch the interface
 
 After training, run:
@@ -40,7 +61,7 @@ Choose a recorded diagnosis and an example from the first held-out fold. Hide so
 
 The missingness-only model reached 26.9% balanced accuracy and 0.219 macro F1, compared with 16.7% and 0.090 for the majority-class baseline. It identified none of the 52 melanoma images correctly. The project uses five stratified patient-grouped folds, and reports per class recall and 95% patient bootstrap intervals from the pooled held out predictions. Image-only balanced accuracy was 53.3%, full metadata was 66.5%, and demographics alone was 45.8%. At 50% test masking, standard fusion reached 45.5% balanced accuracy and masked fusion reached 61.1%. See `results/prototype_metrics.csv` and `results/prototype_paired_differences.csv` for the full comparison.
 
-Test masking is simulated on this dataset. It does not establish performance at another clinic or under a different documentation workflow. The interface uses existing held out examples for research.
+Test masking is simulated on this dataset. It does not establish performance at another clinic or under a different documentation workflow. The interface uses existing held-out examples for research, and the displayed model scores are not calibrated clinical probabilities. Do not use the prototype for medical diagnosis.
 
 ## References 
 
