@@ -63,6 +63,14 @@ The missingness-only model reached 26.9% balanced accuracy and 0.219 macro F1, c
 
 Test masking is simulated on this dataset. It does not establish performance at another clinic or under a different documentation workflow. The interface uses existing held-out examples for research, and the displayed model scores are not calibrated clinical probabilities. Do not use the prototype for medical diagnosis.
 
+## Results and limitations
+
+Deliverable 2 established the initial baselines. Missingness-only logistic regression reached 26.9% balanced accuracy, compared with 16.7% for the majority-class baseline. Image-only classification reached 53.3%, clinical-only reached 66.5%, and standard fusion reached 69.4%. At 50% additional random test masking, standard fusion reached 45.5% and masked-training fusion reached 61.1%.
+
+Deliverable 3 added three experiments. On biopsied cases only, image-only reached 39.5% balanced accuracy, clinical-only reached 49.0%, and fusion reached 50.9%. On the full dataset, removing explicit missingness indicators changed clinical-only performance from 66.5% to 66.1% and fusion from 69.4% to 68.8%. Deliberately hiding the 11 fields that frequently went missing together reduced standard fusion to 43.4%, while masked-training fusion reached 52.8%.
+
+These results suggest that clinical information remains useful within biopsied cases and that masked training provides some protection against targeted field removal. They do not establish that the models are free of documentation-related shortcuts. The biopsied subset has a different class distribution, and the targeted masking differences do not yet have paired confidence intervals. See the refinement CSVs and figures in `results/` for more details.
+
 ## References 
 
 - Pacheco et al., [PAD-UFES-20](https://doi.org/10.1016/j.dib.2020.106221), *Data in Brief*, 2020. The dataset is distributed under CC BY 4.0.
